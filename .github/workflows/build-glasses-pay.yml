@@ -8,6 +8,9 @@ on:
       - "samples/CameraAccess/**"
       - ".github/workflows/build-glasses-pay.yml"
 
+permissions:
+  contents: write  # lets the build publish the APK as a Release
+
 jobs:
   build:
     runs-on: ubuntu-24.04  # has the Android SDK preinstalled
@@ -31,8 +34,19 @@ jobs:
           echo "sdk.dir=$ANDROID_HOME" > local.properties
           chmod +x gradlew
           ./gradlew --no-daemon assembleDebug
+          cp app/build/outputs/apk/debug/*.apk app/build/outputs/apk/debug/GlassesPay.apk
 
       - uses: actions/upload-artifact@v4
         with:
           name: GlassesPay-apk
           path: samples/CameraAccess/app/build/outputs/apk/debug/*.apk
+
+      - name: Publish APK as the "latest" Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: latest
+          name: Glasses Pay (latest build)
+          body: Install GlassesPay.apk on your phone. Built from ${{ github.sha }}.
+          prerelease: false
+          make_latest: true
+          files: samples/CameraAccess/app/build/outputs/apk/debug/GlassesPay.apk
