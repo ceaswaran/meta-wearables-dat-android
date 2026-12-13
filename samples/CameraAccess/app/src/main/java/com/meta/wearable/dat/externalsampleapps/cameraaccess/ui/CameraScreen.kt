@@ -85,6 +85,7 @@ import com.meta.wearable.dat.core.types.RegistrationState
 import com.meta.wearable.dat.externalsampleapps.cameraaccess.R
 import com.meta.wearable.dat.externalsampleapps.cameraaccess.camera.CameraUiState
 import com.meta.wearable.dat.externalsampleapps.cameraaccess.camera.CameraViewModel
+import com.meta.wearable.dat.externalsampleapps.cameraaccess.cube.CubePhase
 import com.meta.wearable.dat.externalsampleapps.cameraaccess.wearables.WearablesViewModel
 
 // Scrims behind the top/bottom bars so the white controls stay legible over the live feed. Hoisted
@@ -110,6 +111,7 @@ fun CameraScreen(
     ),
 ) {
   val ui by cameraViewModel.uiState.collectAsStateWithLifecycle()
+  val cube by cameraViewModel.cubeState.collectAsStateWithLifecycle()
   val wearablesUi by wearablesViewModel.uiState.collectAsStateWithLifecycle()
   val activity = LocalActivity.current
   var showSettingsMenu by remember { mutableStateOf(false) }
@@ -123,6 +125,10 @@ fun CameraScreen(
         isUpdateRequired = isUpdateRequired,
         onSurfaceChanged = cameraViewModel::setSurface,
     )
+
+    if (cube?.phase == CubePhase.SCANNING) {
+      CubeAimSquare(previewAspect = PREVIEW_ASPECT_RATIO)
+    }
 
     // Tap outside the open settings menu dismisses it.
     if (showSettingsMenu) {
@@ -151,7 +157,20 @@ fun CameraScreen(
 
       Spacer(modifier = Modifier.weight(1f))
 
-      BottomBar(
+      val cubeState = cube
+      if (cubeState != null) {
+        CubePanel(
+            state = cubeState,
+            onCancel = cameraViewModel::cancelCube,
+            onRetake = cameraViewModel::cubeRetakeFace,
+            onRescanAll = cameraViewModel::cubeRescanAll,
+            onCycleSticker = cameraViewModel::cubeCycleSticker,
+            onSolve = cameraViewModel::cubeSolve,
+            onNext = cameraViewModel::cubeNext,
+            onPrevious = cameraViewModel::cubePrevious,
+            onRepeat = cameraViewModel::cubeRepeat,
+        )
+      } else BottomBar(
           ui = ui,
           isUpdateRequired = isUpdateRequired,
           hasActiveDevice = wearablesUi.hasActiveDevice,
@@ -161,6 +180,7 @@ fun CameraScreen(
           onStopPreview = cameraViewModel::stopStreaming,
           onCapturePhoto = cameraViewModel::capturePhoto,
           onScanAndPay = cameraViewModel::scanAndPay,
+          onSolveCube = cameraViewModel::startCube,
           onToggleRecording = { cameraViewModel.toggleRecording(onRequestRecordAudioPermission) },
           onToggleMic = cameraViewModel::toggleMic,
           onUpdateFirmware = { activity?.let { wearablesViewModel.openFirmwareUpdate(it) } },
@@ -428,6 +448,7 @@ private fun BottomBar(
     onStopPreview: () -> Unit,
     onCapturePhoto: () -> Unit,
     onScanAndPay: () -> Unit,
+    onSolveCube: () -> Unit,
     onToggleRecording: () -> Unit,
     onToggleMic: () -> Unit,
     onUpdateFirmware: () -> Unit,
@@ -448,11 +469,23 @@ private fun BottomBar(
       )
     } else {
       if (ui.isStreaming || ui.isScanningUpi) {
-        SwitchButton(
-            modifier = Modifier.testTag("upi_scan_pay_button"),
-            label = if (ui.isScanningUpi) "Scanning… tap to stop" else "Scan & Pay (UPI)",
-            onClick = onScanAndPay,
-        )
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+          Box(modifier = Modifier.weight(1f)) {
+            SwitchButton(
+                modifier = Modifier.testTag("upi_scan_pay_button"),
+                label = if (ui.isScanningUpi) "Scanning… stop" else "Scan & Pay",
+                onClick = onScanAndPay,
+            )
+          }
+          Box(modifier = Modifier.weight(1f)) {
+            SwitchButton(
+                modifier = Modifier.testTag("solve_cube_button"),
+                label = "Solve Cube",
+                onClick = onSolveCube,
+                enabled = !ui.isScanningUpi,
+            )
+          }
+        }
       }
       CaptureRow(
           ui = ui,

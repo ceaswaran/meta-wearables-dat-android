@@ -48,7 +48,10 @@ import com.meta.wearable.dat.externalsampleapps.cameraaccess.stream.HevcParamete
 import com.meta.wearable.dat.externalsampleapps.cameraaccess.stream.RecordingResult
 import com.meta.wearable.dat.externalsampleapps.cameraaccess.stream.StreamingService
 import com.meta.wearable.dat.externalsampleapps.cameraaccess.stream.VideoRecorder
+import com.meta.wearable.dat.externalsampleapps.cameraaccess.cube.CubeController
+import com.meta.wearable.dat.externalsampleapps.cameraaccess.cube.CubeUiState
 import com.meta.wearable.dat.externalsampleapps.cameraaccess.upi.UpiQrScanner
+import com.meta.wearable.dat.externalsampleapps.cameraaccess.voice.Speaker
 import com.meta.wearable.dat.externalsampleapps.cameraaccess.wearables.WearablesViewModel
 import java.io.ByteArrayInputStream
 import java.io.IOException
@@ -562,6 +565,32 @@ class CameraViewModel(
     return result
   }
 
+  // MARK: - Solve Cube
+
+  private val cubeSpeaker = Speaker(application)
+  private val cube = CubeController(viewModelScope, cubeSpeaker) { captureBitmapForScan() }
+  val cubeState: StateFlow<CubeUiState?> = cube.state
+
+  fun startCube() {
+    if (_uiState.value.isStreaming && !cube.isActive) cube.start()
+  }
+
+  fun cancelCube() = cube.cancel()
+
+  fun cubeRetakeFace() = cube.retakeFace()
+
+  fun cubeRescanAll() = cube.rescanAll()
+
+  fun cubeCycleSticker(face: Int, index: Int) = cube.cycleSticker(face, index)
+
+  fun cubeSolve() = cube.solve()
+
+  fun cubeNext() = cube.nextMove()
+
+  fun cubePrevious() = cube.previousMove()
+
+  fun cubeRepeat() = cube.repeatMove()
+
   // MARK: - Recording
 
   fun toggleRecording(requestRecordAudioPermission: suspend () -> Boolean) {
@@ -743,6 +772,7 @@ class CameraViewModel(
     videoRecorder.close()
     recorderChannel.close()
     upiScanner.close()
+    cubeSpeaker.shutdown()
   }
 
   class Factory(
